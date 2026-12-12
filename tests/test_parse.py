@@ -118,3 +118,9 @@ def test_gap_and_unknown_ticker_warnings():
     warnings = ' '.join(portfolio['warnings'])
     assert 'falta el estado de cuenta de 2024-01' in warnings
     assert 'sin emisora reconocida' in warnings
+
+
+def test_overdraft_interest_is_a_fee():
+    from gbm_dashboard.parse import classify_move
+    assert classify_move('INTERESES POR SOBREGIRO Efec * 0') == ('comision', -1)
+    assert classify_move('IVA POR INTERESES COBRADOS Efec * 0') == ('comision', -1)
