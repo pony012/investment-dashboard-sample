@@ -31,17 +31,12 @@ Estados de cuenta:       GET https://api.appgbm.com/v1/legal-documents/contracts
 ```
 
 No tienes que traducir nada: copia cada valor a la clave que dice esta guía y `gbm download` arma la ruta en el orden
-que espera GBM. Si los pones invertidos en el archivo, GBM responde "no encontrado" para todos los meses;
-`gbm download` lo detecta, **prueba con los valores intercambiados y, si así sí encuentra tus estados de cuenta,
-sigue con ellos** y te lo dice en la terminal. Esto sólo pasa cuando con los valores del archivo no encontró
-**ningún** estado de cuenta; si encontró al menos uno, nunca intercambia nada.
+que espera GBM. Como la API no es clara con cuál es cuál, si GBM no reconoce los valores en el orden del archivo,
+`gbm download` **prueba el orden contrario y, si así sí encuentra tus estados de cuenta, sigue con él** (en cualquier
+sentido). No hace falta corregir el archivo; sólo verás esta nota:
 
 ```
-Aviso: GBM_ACCOUNT_ID y GBM_CONTRACT_ID parecen estar invertidos en el archivo de credenciales: ...
-Sigo con los valores intercambiados ...
-...
-Usé GBM_ACCOUNT_ID y GBM_CONTRACT_ID intercambiados. Si vas a reutilizar el archivo de credenciales, intercambia esos
-dos valores en él para que la próxima vez no haga falta.
+Nota: GBM respondió con GBM_ACCOUNT_ID y GBM_CONTRACT_ID en el orden contrario al del archivo; se usaron así. ...
 ```
 
 El archivo no se modifica. Si ni en un orden ni en el otro hay estados de cuenta, se detiene sin borrar el archivo de
@@ -151,6 +146,6 @@ como depósitos y retiros externos.
 |---|---|
 | `GBM rechazó el token (401/403)` | El JWT expiró. Copia uno nuevo a `private/credentials.env` (con o sin `Bearer`, da igual). |
 | `No encontré private/credentials.env` | Crea el archivo a partir de `config/credentials.example.env` (paso 5). |
-| `GBM_ACCOUNT_ID y GBM_CONTRACT_ID parecen estar invertidos` | Nada: la descarga siguió con los valores intercambiados. Si reutilizas `private/credentials.env`, intercambia ahí los dos valores. |
+| `...en el orden contrario al del archivo; se usaron así` | Nada: la descarga siguió con el orden que GBM reconoce. |
 | `No encontré estados de cuenta en los últimos meses` | Revisa que la cuenta sea la de la ruta y el contrato sea el `account_id` del `name` correcto. La línea "Respuestas de GBM" muestra qué contestó GBM en cada mes. El archivo no se borró. |
 | `GBM respondió 429/5xx` | Espera unos minutos y vuelve a correrlo. |

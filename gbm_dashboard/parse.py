@@ -171,6 +171,7 @@ RULES = [
     (r'RESULTADO FISCAL', 'fibra', +1),
     (r'REEMBOLSO DE CAPITAL', 'roc', +1),
     (r'FRACCIONES', 'frac', +1),
+    (r'INTERESES POR SOBREGIRO|IVA POR INTERESES COBRADOS', 'comision', -1),   # saldo negativo: costo, como una comisión
     (r'CARGO COMISION|CARGO IVA|COMISION', 'comision', -1),
     (r'COMPRA', 'compra', -1),
     (r'VENTA', 'venta', +1),

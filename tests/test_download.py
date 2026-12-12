@@ -130,8 +130,7 @@ def test_swapped_account_and_contract_are_fixed_at_runtime(env, monkeypatch, cap
     assert sorted(path.stem for path in env.iterdir()) == sorted(available)
     assert not paths.CREDENTIALS.exists()                                        # terminó bien: sí se borra
     err = capsys.readouterr().err
-    assert 'parecen estar invertidos' in err and 'Sigo con los valores intercambiados' in err
-    assert 'Usé GBM_ACCOUNT_ID y GBM_CONTRACT_ID intercambiados' in err and 'test-token' not in err
+    assert 'orden contrario' in err and 'no hace falta cambiar el archivo' in err and 'test-token' not in err
 
 
 def test_neither_order_works_keeps_credentials(env, monkeypatch, capsys):
@@ -139,7 +138,7 @@ def test_neither_order_works_keeps_credentials(env, monkeypatch, capsys):
     with pytest.raises(SystemExit) as exc:
         download.download(until='2026-01', delete_credentials=True)
     assert exc.value.code == download.KEEP_CREDENTIALS and paths.CREDENTIALS.exists()
-    assert 'invertidos' not in capsys.readouterr().err
+    assert 'orden contrario' not in capsys.readouterr().err
 
 
 def test_no_swap_once_any_statement_was_found(env, monkeypatch, capsys):
@@ -149,4 +148,38 @@ def test_no_swap_once_any_statement_was_found(env, monkeypatch, capsys):
     monkeypatch.setattr(download, 'statement_link', lambda token, account, contract, year, month: (calls.append((account, contract)), original(token, account, contract, year, month))[1])
     download.download(until='2026-01', max_misses=6)
     assert set(calls) == {('account', 'contract')}            # nunca se probó el orden intercambiado
-    assert 'invertidos' not in capsys.readouterr().err
+    assert 'orden contrario' not in capsys.readouterr().err
+
+
+def test_since_near_today_with_wrong_ids_keeps_credentials(env, monkeypatch, capsys):
+    (env / '2025-09.pdf').write_bytes(PDF)                          # ya descargado antes
+    fake_api(monkeypatch, {'2025-09', '2025-10'}, account='otra', contract='cosa')
+    with pytest.raises(SystemExit) as exc:
+        download.download(until='2025-12', since='2025-10', delete_credentials=True)
+    assert exc.value.code == download.KEEP_CREDENTIALS and paths.CREDENTIALS.exists()
+    err = capsys.readouterr().err
+    assert '2025-09, que ya tienes en disco' in err and 'test-token' not in err
+
+
+def test_since_near_today_with_swapped_ids_is_fixed(env, monkeypatch, capsys):
+    (env / '2025-09.pdf').write_bytes(PDF)
+    fake_api(monkeypatch, {'2025-09', '2025-10'}, account='contract', contract='account')
+    download.download(until='2025-12', since='2025-10', delete_credentials=True)
+    assert (env / '2025-10.pdf').exists() and not paths.CREDENTIALS.exists()
+    assert 'orden contrario' in capsys.readouterr().err
+
+
+def test_since_near_today_with_good_ids_reports_unpublished_months(env, monkeypatch, capsys):
+    (env / '2025-09.pdf').write_bytes(PDF)
+    fake_api(monkeypatch, {'2025-09'})
+    download.download(until='2025-11', since='2025-10', delete_credentials=True)
+    assert not paths.CREDENTIALS.exists()
+    assert '2025-10 (HTTP 404)' in capsys.readouterr().err
+
+
+def test_swapped_ids_detected_even_when_older_months_are_on_disk(env, monkeypatch, capsys):
+    (env / '2025-09.pdf').write_bytes(PDF)                          # ya está: cuenta como encontrado sin probar los IDs
+    fake_api(monkeypatch, {'2025-09', '2025-10', '2025-11'}, account='contract', contract='account')
+    download.download(until='2025-12', since='2025-09', delete_credentials=True)
+    assert (env / '2025-10.pdf').exists() and (env / '2025-11.pdf').exists()
+    assert 'orden contrario' in capsys.readouterr().err

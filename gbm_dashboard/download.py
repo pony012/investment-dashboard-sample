@@ -71,6 +71,10 @@ def statement_link(token, account, contract, year, month):
     return None, f'HTTP 200 sin url (llaves: {keys or "ninguna"})'
 
 
+SWAP_NOTE = ('Nota: GBM respondió con GBM_ACCOUNT_ID y GBM_CONTRACT_ID en el orden contrario al del archivo; se usaron así. '
+             'Es normal (la API no es clara con cuál es cuál) y no hace falta cambiar el archivo.')
+
+
 def swapped_ids(token, account, contract, empty):
     """¿La cuenta y el contrato vienen intercambiados? Se prueba con los meses que ya respondieron "no hay"."""
     for ym, reason in empty[1:3]:          # el primero suele ser el mes en curso, aún sin publicar
@@ -112,6 +116,19 @@ def download(credentials_file=None, since=None, until=None, max_misses=3, delete
             credentials.remind(credentials_file)
 
 
+def verify_ids(token, account, contract):
+    """Prueba los identificadores con el estado de cuenta más reciente en disco: ('ok'|'swapped'|'wrong'|'unknown', mes)."""
+    newest = max((path.stem for path in paths.STATEMENTS.glob('*.pdf')), default=None)
+    if not newest:
+        return 'unknown', None
+    year, month = int(newest[:4]), int(newest[5:7])
+    if statement_link(token, account, contract, year, month)[0]:
+        return 'ok', newest
+    if statement_link(token, contract, account, year, month)[0]:
+        return 'swapped', newest
+    return 'wrong', newest
+
+
 def run(creds, since, until, max_misses):
     contract, account = creds.get('GBM_CONTRACT_ID'), creds.get('GBM_ACCOUNT_ID')
     if not contract or not account:
@@ -128,9 +145,35 @@ def run(creds, since, until, max_misses):
     found = misses = downloaded = skipped = 0
     empty = []        # (mes, motivo) consultados sin estado de cuenta
     swapped = False
+
+    def recheck():
+        """Al terminar sin descargar nada pero con meses sin estado de cuenta, confirma los identificadores con el estado más
+        reciente en disco (un mes ya descargado cuenta como "encontrado" sin haber probado los identificadores).
+        Devuelve True si los intercambió y hay que volver a empezar; lanza NoStatements si no sirven."""
+        nonlocal account, contract, swapped, year, month, found, misses, empty, skipped
+        if downloaded or not empty:
+            return False
+        verdict, probe = verify_ids(token, account, contract)
+        if verdict == 'swapped' and not swapped:
+            account, contract, swapped = contract, account, True
+            print(f'\n{SWAP_NOTE}\n', file=sys.stderr)
+            year, month = start
+            found = misses = skipped = 0
+            empty = []
+            return True
+        if verdict in ('wrong', 'swapped') or (verdict == 'unknown' and not found):
+            what = (f'ni siquiera para {probe}, que ya tienes en disco' if probe else
+                    'y no hay estados de cuenta en disco para confirmar los identificadores')
+            raise NoStatements(f'GBM no dio estados de cuenta para los meses pedidos {what}. Revisa GBM_ACCOUNT_ID, '
+                               'GBM_CONTRACT_ID y que el token sea de la cuenta correcta (ver docs/credenciales.md).\n'
+                               'Respuestas de GBM: ' + ', '.join(f'{item} {why}' for item, why in empty))
+        return False
+
     try:
         while True:
             if floor and (year, month) < floor:
+                if recheck():
+                    continue
                 break
             ym = f'{year}-{month:02d}'
             dest = paths.STATEMENTS / f'{ym}.pdf'
@@ -152,17 +195,16 @@ def run(creds, since, until, max_misses):
                     # Los meses recientes sin publicar no cuentan; sólo los huecos después del primer estado encontrado
                     misses += 1
                     if misses >= max_misses:
+                        if recheck():
+                            continue
                         break
                 elif not link and (start[0] - year) * 12 + start[1] - month > 3:
                     # Sólo se llega aquí si en esta corrida no se ha encontrado NINGÚN estado de cuenta (found == 0):
                     # en cuanto aparece uno, los meses sin estado sólo cuentan para detenerse, nunca para intercambiar.
                     if not swapped and swapped_ids(token, account, contract, empty):
-                        # GBM nombra cuenta y contrato al revés en su API, así que es fácil invertirlos: se corrige aquí
+                        # La API no es clara con cuál es cuál: se usa el orden que funcione, en cualquier sentido
                         account, contract, swapped = contract, account, True
-                        print('\nAviso: GBM_ACCOUNT_ID y GBM_CONTRACT_ID parecen estar invertidos en el archivo de credenciales: '
-                              'con esos valores GBM no encontró estados de cuenta y con los valores intercambiados sí.\n'
-                              'Sigo con los valores intercambiados (GBM nombra la cuenta y el contrato al revés en su API; ver '
-                              '"Cuenta vs. contrato" en docs/credenciales.md).\n', file=sys.stderr)
+                        print(f'\n{SWAP_NOTE}\n', file=sys.stderr)
                         year, month = start
                         found = misses = 0
                         empty = []
@@ -180,9 +222,6 @@ def run(creds, since, until, max_misses):
     print(f'Listo: {downloaded} descargados; {skipped} ya estaban en {paths.STATEMENTS} y no se volvieron a bajar '
           f'(el más antiguo: {oldest}).', file=sys.stderr)
     if empty:
-        print(f'Sin estado de cuenta en GBM: {", ".join(sorted(item for item, why in empty))} (el mes en curso y los anteriores a tu primer estado son normales).', file=sys.stderr)
+        print(f'Sin estado de cuenta en GBM: {", ".join(f"{item} ({why})" for item, why in sorted(empty))} (el mes en curso y los anteriores a tu primer estado son normales).', file=sys.stderr)
     if skipped and not downloaded:
         print(f'Para descargar todo de nuevo, mueve o borra {paths.STATEMENTS} antes de correr `gbm download`.', file=sys.stderr)
-    if swapped:
-        print('Usé GBM_ACCOUNT_ID y GBM_CONTRACT_ID intercambiados. Si vas a reutilizar el archivo de credenciales, '
-              'intercambia esos dos valores en él para que la próxima vez no haga falta.', file=sys.stderr)
