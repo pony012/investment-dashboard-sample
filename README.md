@@ -1,11 +1,12 @@
 # Dashboard de inversiones con tus estados de cuenta de GBM
 
 Convierte tus estados de cuenta mensuales de GBM (PDF) en un dashboard local: un solo archivo HTML que abres en el
-navegador, sin servidor y sin enviar tus datos a ningún lado.
+navegador, sin servidor y sin enviar tus datos a ningún lado. Tus **otras inversiones** (SOFIPOs, PPR, afore,
+CETES, crowdfunding, otras casas de bolsa…) se agregan con cortes mensuales o trimestrales en JSON o CSV.
 
 **Secciones:** Insights · Evolución del portafolio · Composición · Rendimiento por instrumento · Riesgo vs.
 rendimiento por perfil · Dividendos, distribuciones e impuestos · Flujos · Detalle de instrumento · Inflación y valor
-del dinero · Proyección de retiro · FIRE · Todos los instrumentos.
+del dinero · Proyección de retiro · FIRE · Otras inversiones · Todos los instrumentos.
 
 ¿Sólo quieres verlo? `uv run gbm build --demo` genera `dist/demo.html` con datos sintéticos.
 
@@ -86,6 +87,19 @@ Sólo se aceptan los valores de las listas permitidas; lo demás se ignora con u
 en la tabla de instrumentos y se usa para estimar las próximas distribuciones de los instrumentos que aún no te han
 pagado. Revisa lo que responde la IA: puede equivocarse.
 
+### Otras inversiones (fuera de GBM)
+
+Pon archivos JSON o CSV en `private/otros/` con el saldo de cada inversión al cierre de cada mes o trimestre (más lo
+que aportaste o retiraste) y corre `uv run gbm build`. Se suman a todo el dashboard: evolución, composición,
+rendimientos, riesgo, FIRE… Si no tienes estados de cuenta de GBM, el dashboard funciona sólo con estos archivos.
+
+El dashboard no llama a ninguna IA. Si tus datos están en PDFs, capturas de pantalla, exportaciones o una hoja
+propia, la sección **"Otras inversiones"** te da un prompt según la fuente: lo pegas en la IA que prefieras junto con
+tus documentos, pegas su respuesta en el dashboard, la validas (te dice qué leyó y qué corregir) y la usas en el
+navegador o la descargas para guardarla en `private/otros/`.
+
+Formato, ejemplos y cómo se calculan los meses entre cortes: [docs/otras-inversiones.md](docs/otras-inversiones.md) (ejemplo listo para copiar: `config/otros.example.json`).
+
 ## Tus datos
 
 Todo lo personal vive en `private/` (o en la subcarpeta que indiques con `gbm --data-dir`), que está en `.gitignore`:
@@ -97,6 +111,7 @@ private/
   text/YYYY-MM.txt         texto extraído
   portfolio.json           datos interpretados
   instruments.json         tu clasificación y calendario de dividendos (ver config/instruments.example.json)
+  otros/*.json, *.csv      otras inversiones (docs/otras-inversiones.md)
 dist/index.html            el dashboard, con tus montos
 ```
 

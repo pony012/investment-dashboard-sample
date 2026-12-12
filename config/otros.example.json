@@ -1,0 +1,50 @@
+{
+  "formato": "otras-inversiones/v1",
+  "instrumentos": {
+    "Finsus 360": {
+      "nombre": "Finsus plazo fijo 360 días",
+      "plataforma": "Finsus",
+      "tipo": "SOFIPO / plazo fijo",
+      "clase": "Renta fija",
+      "region": "México",
+      "riesgo": "Conservador",
+      "moneda": "MXN",
+      "tasa_anual": 0.105,
+      "inicio": "2026-03-15",
+      "vencimiento": "2027-03-15"
+    },
+    "PPR GNP": {
+      "nombre": "Plan personal de retiro",
+      "plataforma": "GNP",
+      "tipo": "PPR / ahorro para el retiro",
+      "clase": "Renta variable",
+      "region": "Global",
+      "riesgo": "Moderado",
+      "moneda": "MXN"
+    }
+  },
+  "cortes": [
+    {
+      "mes": "2026-03",
+      "id": "Finsus 360",
+      "valor": 100850,
+      "aportado": 100000
+    },
+    {
+      "mes": "2026-06",
+      "id": "Finsus 360",
+      "valor": 103470
+    },
+    {
+      "mes": "2026-03",
+      "id": "PPR GNP",
+      "valor": 250000
+    },
+    {
+      "mes": "2026-06",
+      "id": "PPR GNP",
+      "valor": 262100,
+      "aportado": 6000
+    }
+  ]
+}

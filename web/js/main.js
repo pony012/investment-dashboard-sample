@@ -5,12 +5,15 @@ function renderAll() {
   readTokens();
   model = buildModel();
   model.alt = { MD: state.incDiv ? model : withIncDiv(true), MP: state.incDiv ? withIncDiv(false) : model };
+  // Para comparar con el rendimiento que reporta GBM: el modelo sólo con GBM (sin otras inversiones)
+  model.gbmR = (P.extIds || []).length ? (() => { const keep = state.excl; state.excl = [...keep, ...P.extIds]; const built = buildModel(); state.excl = keep; return built.R; })() : model.R;
   const ocr = MONTHS.filter(month => month.mode === 'ocr').length;
-  document.getElementById('subtitle').textContent = L(`${MONTHS.length} estados de cuenta · ${ymLabel(YM[0])} a ${ymLabel(YM[YM.length - 1])}`, `${MONTHS.length} account statements · ${ymLabel(YM[0])} to ${ymLabel(YM[YM.length - 1])}`) + (ocr ? L(` · ${ocr} leídos con OCR`, ` · ${ocr} read with OCR`) : '') + (DATA.built ? L(` · generado ${DATA.built.slice(0, 10)}`, ` · generated ${DATA.built.slice(0, 10)}`) : '');
+  const nGbm = (DATA.portfolio.months || []).filter(month => !['hueco', 'despues', 'sin-gbm'].includes(month.mode)).length, nExt = (P.extIds || []).length;
+  document.getElementById('subtitle').textContent = L(`${ymLabel(YM[0])} a ${ymLabel(YM[YM.length - 1])}`, `${ymLabel(YM[0])} to ${ymLabel(YM[YM.length - 1])}`) + (nGbm ? L(` · ${nGbm} estados de cuenta de GBM`, ` · ${nGbm} GBM statements`) : '') + (nExt ? L(` · ${nExt} otras inversiones`, ` · ${nExt} other investments`) : '') + (ocr ? L(` · ${ocr} leídos con OCR`, ` · ${ocr} read with OCR`) : '') + (DATA.built ? L(` · generado ${DATA.built.slice(0, 10)}`, ` · generated ${DATA.built.slice(0, 10)}`) : '');
   document.getElementById('incDiv').checked = !!state.incDiv;
   setSeg('evoMode', state.evoMode);
   renderKPIs(); renderDataQuality(); renderInsights(); renderEvo(); renderGrowth(); renderYears(); renderComp(); renderSunburst(); renderTreemap();
-  renderOutliers(); renderRank(); renderScatter(); renderHeat(); renderRisk(); renderDividends(); renderFlows(); renderDetail(); renderInflation(); renderRetirement(); renderFire(); renderTable();
+  renderOutliers(); renderRank(); renderScatter(); renderHeat(); renderRisk(); if (P.first) renderDividends(); renderFlows(); renderDetail(); renderInflation(); renderRetirement(); renderFire(); renderTable(); renderExtraTable();
   syncTimePlayers();
 }
 function rerenderSafe() { try { renderAll(); } catch (err) { console.error(err); toast(L('Error: ', 'Error: ') + err.message); } }
@@ -195,7 +198,7 @@ function setupSections() {
 
 /* ============================== Navegación entre secciones ============================== */
 function setupToc() {
-  const secs = [...document.querySelectorAll('.wrap > section')];
+  const secs = [...document.querySelectorAll('.wrap > section')].filter(sec => !sec.hidden);
   const label = sec => { const h2 = sec.querySelector(':scope > h2'); const text = [...h2.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join('').trim(); return text.split(':')[0].trim(); };
   const items = [{ id: 'top', text: L('Resumen', 'Summary') }, ...secs.map(sec => { if (!sec.id) sec.id = 'sec-' + sec.dataset.key; return { id: sec.id, text: label(sec) }; })];
   const html = items.map(item => `<a href="#${item.id}" data-target="${item.id}"><span class="lbl">${esc(item.text)}</span><span class="bar"></span></a>`).join('');
@@ -226,15 +229,17 @@ function setupToc() {
 }
 
 document.getElementById('demoBanner').hidden = !DATA.demo;
+document.getElementById('divSection').hidden = !P.first;   // sin estados de cuenta de GBM no hay dividendos, comisiones ni rendimiento reportado
 setupSections();
 translateStatic();
 setupToc();
 setupAiBox();
+renderExtraBox();
 setupTimePlayers();
 applyTheme();
 applyEye();
 bind();
 fillSelects();
 setSeg('presets', 'all');
-if (MONTHS.length < 3) document.querySelector('.wrap').insertAdjacentHTML('afterbegin', L('<div class="demo-banner">Se necesitan al menos 3 estados de cuenta para el análisis.</div>', '<div class="demo-banner">At least 3 account statements are needed for the analysis.</div>'));
+if (MONTHS.length < 3) document.querySelector('.wrap').insertAdjacentHTML('afterbegin', L('<div class="demo-banner">Se necesitan al menos 3 meses de datos (estados de cuenta de GBM o cortes de otras inversiones) para el análisis.</div>', '<div class="demo-banner">At least 3 months of data (GBM statements or cuts of other investments) are needed for the analysis.</div>'));
 else rerenderSafe();

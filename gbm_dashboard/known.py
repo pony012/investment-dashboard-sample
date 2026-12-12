@@ -1,6 +1,6 @@
 """Sugerencias de clasificación para tickers comunes. Sólo son sugerencias: `gbm classify` te deja cambiarlas."""
 
-TIPOS = ['Acción individual', 'ETF', 'FIBRA', 'Fondo de inversión', 'Deuda / bonos', 'Otro']
+TIPOS = ['Acción individual', 'ETF', 'FIBRA', 'Fondo de inversión', 'Deuda / bonos', 'Otro']   # GBM; las otras inversiones suman más (web/js/extra.js)
 CLASES = ['Renta variable', 'Renta fija', 'Bienes raíces', 'Alternativos', 'Efectivo']
 REGIONES = ['EE.UU.', 'México', 'Internacional desarrollado', 'Mercados emergentes', 'Global']
 RIESGOS = ['Conservador', 'Moderado', 'Agresivo']
