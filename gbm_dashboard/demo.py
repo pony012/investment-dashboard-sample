@@ -3,6 +3,7 @@
 Precios con caminata aleatoria (semilla fija), depósitos mensuales, compras con comisión + IVA, dividendos
 trimestrales con 10% de ISR (SIC) y distribuciones de FIBRAs con retención. No corresponde a ninguna persona.
 """
+import json
 import math
 import random
 from datetime import date, datetime
@@ -143,3 +144,66 @@ def demo_portfolio(n_months=60, seed=7):
         returns[f'{year}-{month:02d}'] = [ret, ret, 0.0, 0.0]
     return {'generated': datetime.now().isoformat(timespec='seconds'), 'first': months[0]['ym'], 'last': months[-1]['ym'],
             'months': months, 'instruments': instruments, 'events': events, 'returns': dict(sorted(returns.items())), 'warnings': []}
+
+
+def demo_extra(portfolio, seed=11):
+    """Otras inversiones sintéticas (formato otras-inversiones/v1): una SOFIPO mensual en JSON que empieza antes que GBM,
+    y un CSV trimestral con un PPR, CETES y un crowdfunding que se cierra."""
+    rnd = random.Random(seed)
+    first_year, first_month = map(int, portfolio['first'].split('-'))
+    last_year, last_month = map(int, portfolio['last'].split('-'))
+    total = (last_year - first_year) * 12 + (last_month - first_month)
+
+    def ym(delta):
+        year, month = ym_add(first_year, first_month, delta)
+        return f'{year}-{month:02d}'
+
+    # SOFIPO: plazo fijo al 10.5% con interés reinvertido; arranca 6 meses antes del primer estado de GBM
+    cuts, value = [], 0.0
+    for step in range(-6, total + 1):
+        aport = 80000.0 if step == -6 else 40000.0 if step == 12 else 0.0
+        value = value * (1 + 0.105 / 12) + aport
+        cut = {'mes': ym(step), 'id': 'SOFIPO demo', 'valor': round(value, 2)}
+        if aport:
+            cut['aportado'] = aport
+        cuts.append(cut)
+    sofipo = {'formato': 'otras-inversiones/v1', 'instrumentos': {'SOFIPO demo': {
+        'nombre': 'SOFIPO de ejemplo, plazo fijo', 'plataforma': 'SOFIPO demo', 'tipo': 'SOFIPO / plazo fijo', 'clase': 'Renta fija',
+        'region': 'México', 'riesgo': 'Conservador', 'moneda': 'MXN', 'tasa_anual': 0.105, 'vencimiento': f'{last_year + 1}-{last_month:02d}-15'}},
+        'cortes': cuts}
+
+    # CSV trimestral (marzo, junio, septiembre, diciembre)
+    rows = ['mes,id,valor,aportado,retirado,intereses_pagados,nombre,plataforma,tipo,clase,region,riesgo,moneda,tasa_anual,inicio,vencimiento']
+    meta = {
+        'PPR demo': 'PPR de ejemplo,Aseguradora demo,PPR / ahorro para el retiro,Renta variable,Global,Moderado,MXN,,,',
+        'CETES demo': 'CETES de ejemplo,cetesdirecto,Deuda / bonos,Renta fija,México,Conservador,MXN,,,',
+        'Crowd demo': 'Crowdfunding inmobiliario de ejemplo,Plataforma demo,Crowdfunding / crowdlending,Bienes raíces,México,Agresivo,MXN,,,',
+    }
+    values = {'PPR demo': 150000.0, 'CETES demo': 60000.0, 'Crowd demo': 30000.0}
+    seen, crowd_close = set(), total // 2
+    for step in range(0, total + 1):
+        year, month = ym_add(first_year, first_month, step)
+        if month % 3:
+            continue
+        for key in ('PPR demo', 'CETES demo', 'Crowd demo'):
+            if key == 'Crowd demo' and step > crowd_close + 3:
+                continue
+            first = key not in seen
+            aport = retiro = interes = 0.0
+            if key == 'PPR demo':
+                if not first:
+                    aport = 9000.0
+                    values[key] = values[key] * (1 + rnd.gauss(0.022, 0.045)) + aport
+            elif key == 'CETES demo':
+                if not first:
+                    values[key] *= 1 + 0.10 / 4
+            else:
+                if not first:
+                    interes = round(values[key] * 0.12 / 4, 2)   # paga intereses a tu cuenta de banco
+                if step > crowd_close:
+                    retiro, values[key] = round(values[key], 2), 0.0
+            seen.add(key)
+            cells = [f'{year}-{month:02d}', key, f'{values[key]:.2f}', f'{aport:.2f}' if aport else '', f'{retiro:.2f}' if retiro else '', f'{interes:.2f}' if interes else '']
+            rows.append(','.join(cells) + ',' + (meta[key] if first else ',,,,,,,,,'))
+    return [{'name': 'demo-sofipo.json', 'text': json.dumps(sofipo, ensure_ascii=False, indent=1)},
+            {'name': 'demo-trimestral.csv', 'text': '\n'.join(rows) + '\n'}]

@@ -20,7 +20,7 @@ document.documentElement.lang = LANG;
 // Valores que se guardan en español y se muestran traducidos
 const VALUE_EN = {
   'ETF': 'ETF', 'Acción individual': 'Individual stock', 'FIBRA': 'FIBRA (Mexican REIT)', 'Fondo de inversión': 'Investment fund', 'Deuda / bonos': 'Debt / bonds',
-  'Efectivo y reporto': 'Cash and repo', 'Otro': 'Other',
+  'Efectivo y reporto': 'Cash and repo', 'Otro': 'Other', 'SOFIPO / plazo fijo': 'SOFIPO / fixed term', 'PPR / ahorro para el retiro': 'PPR / retirement savings', 'Crowdfunding / crowdlending': 'Crowdfunding / crowdlending',
   'Renta variable': 'Equity', 'Renta fija': 'Fixed income', 'Bienes raíces': 'Real estate', 'Alternativos': 'Alternatives', 'Efectivo': 'Cash',
   'EE.UU.': 'United States', 'México': 'Mexico', 'Internacional desarrollado': 'International developed', 'Mercados emergentes': 'Emerging markets', 'Global': 'Global',
   'Conservador': 'Conservative', 'Moderado': 'Moderate', 'Agresivo': 'Aggressive',
@@ -32,6 +32,7 @@ const valueLabel = value => EN && value != null && VALUE_EN[value] ? VALUE_EN[va
 
 // Texto fijo de la plantilla (nodos de texto y atributos title / placeholder / aria-label)
 const EN_STATIC = {
+  'Otras inversiones': 'Other investments',
   'Portafolio GBM': 'GBM Portfolio', 'Ocultar montos': 'Hide amounts', 'Colapsar todo': 'Collapse all', 'Cambiar tema': 'Change theme', 'Tema: auto': 'Theme: auto',
   'Datos': 'Data', 'sintéticos': 'synthetic', 'de demostración: no corresponden a ninguna persona. Genera el tuyo con': 'for demonstration: they belong to no one. Generate yours with',
   'Desde': 'From', 'Hasta': 'To', 'Todo': 'All', 'Este año': 'This year', 'Últimos 12 m': 'Last 12 m', 'Últimos 36 m': 'Last 36 m', 'Agrupar por': 'Group by',

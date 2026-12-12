@@ -290,7 +290,7 @@ function renderDividends() {
     axisPointer: { link: [{ xAxisIndex: 'all' }] },
     grid: [{ left: 8, right: 40, top: 12, height: '50%', containLabel: true }, { left: 8, right: 40, top: '68%', bottom: 8, containLabel: true }],
     tooltip: Object.assign(base().tooltip, { trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: TK.axis } },
-      formatter: ps => { const pos = ps[0].dataIndex, reported = P.returns[rKeys[pos]], own = model.R[YM.indexOf(rKeys[pos])];
+      formatter: ps => { const pos = ps[0].dataIndex, reported = P.returns[rKeys[pos]], own = model.gbmR[YM.indexOf(rKeys[pos])];
         return ttHead(labs[pos]) + ttRow(null, L('Rendimiento neto (GBM)', 'Net return (GBM)'), pct(reported[1], 2, true)) + ttRow(null, L('Rendimiento bruto (GBM)', 'Gross return (GBM)'), pct(reported[0], 2, true)) + (own != null ? ttRow(null, L('Calculado aquí', 'Computed here'), pct(own, 2, true)) : '') + ttRow(null, L('En pesos (neto)', 'In pesos (net)'), money(reported[3])) + ttRow(null, L('Índice acumulado', 'Cumulative index'), index[pos].toFixed(1)); } }),
     xAxis: [catAxis(labs, { gridIndex: 0, axisLabel: { show: false } }), catAxis(labs, { gridIndex: 1 })],
     yAxis: [valAxis(value => value.toFixed(0), { gridIndex: 0, scale: true }), valAxis(value => (value * 100).toFixed(0) + '%', { gridIndex: 1, splitNumber: 2 })],
@@ -509,7 +509,7 @@ function renderDetail() {
   sel.innerHTML = sorted.map(it => `<option value="${esc(it.tk)}"${it.tk === state.detail ? ' selected' : ''}>${esc(it.isCash ? it.name : `${it.tk} · ${it.name}`)}${it.active ? '' : L(' (cerrado)', ' (closed)')}</option>`).join('');
   const it = insts.find(inst => inst.tk === state.detail), st = it.st;
   document.getElementById('detTitle').textContent = it.isCash ? it.name : `${it.tk} ${it.serie} · ${it.name}`;
-  document.getElementById('detHint').textContent = `${valueLabel(it.cls.tipo)} · ${valueLabel(it.cls.clase)} · ${valueLabel(it.cls.region)} · ${valueLabel(it.cls.riesgo)} · ${it.cls.moneda}` + (it.first ? L(` · en tus estados desde ${ymLabel(it.first)}`, ` · in your statements since ${ymLabel(it.first)}`) : '');
+  document.getElementById('detHint').textContent = `${valueLabel(it.cls.tipo)} · ${valueLabel(it.cls.clase)} · ${valueLabel(it.cls.region)} · ${valueLabel(it.cls.riesgo)} · ${it.cls.moneda}` + ((P.instruments[it.tk] || {}).ext ? L(` · ${(P.instruments[it.tk].plataforma || '')} · cortes desde ${ymLabel(P.instruments[it.tk].first)} (${P.instruments[it.tk].origin})`, ` · ${(P.instruments[it.tk].plataforma || '')} · cuts since ${ymLabel(P.instruments[it.tk].first)} (${P.instruments[it.tk].origin})`) : '') + (it.first && !(P.instruments[it.tk] || {}).ext ? L(` · en tus estados desde ${ymLabel(it.first)}`, ` · in your statements since ${ymLabel(it.first)}`) : '');
   document.getElementById('detStats').innerHTML = [
     [L('Valor al cierre', 'Closing value'), money(st.vEnd)], [L('Títulos', 'Titles'), st.tit != null ? st.tit.toLocaleString('es-MX') : '—'], [L('Peso al cierre', 'Closing weight'), pct(st.wEnd, 1)], [L('Peso promedio', 'Average weight'), pct(st.wAvg, 1)],
     [L('Anualizado', 'Annualized'), `<span class="${cls(st.ann)}">${pct(st.ann, 2, true)}</span>`], [L('Acumulado', 'Cumulative'), `<span class="${cls(st.cum)}">${pct(st.cum, 1, true)}</span>`],

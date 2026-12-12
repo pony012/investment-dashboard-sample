@@ -20,7 +20,7 @@ function renderKPIs() {
   model.kp = { prevTotal, ahorro, rend, growth, ann: perf.ann, cum: perf.cum, nm: perf.nm };
   const divNet = model.gbm.tot.net;
   document.getElementById('kpis').innerHTML = kpiHtml([
-    { label: L(`Valor al cierre · ${ymLabel(YM[rangeEnd])}`, `Closing value · ${ymLabel(YM[rangeEnd])}`), value: money(V[rangeEnd]), detail: rangeStart > 0 ? L(`<span class="${cls(growth)}">${growth >= 0 ? '+' : '−'}${money(Math.abs(growth))}</span> desde ${ymLabel(YM[rangeStart - 1])}`, `<span class="${cls(growth)}">${growth >= 0 ? '+' : '−'}${money(Math.abs(growth))}</span> since ${ymLabel(YM[rangeStart - 1])}`) : L(`desde ${ymLabel(YM[0])} (primer estado de cuenta)`, `since ${ymLabel(YM[0])} (first statement)`) },
+    { label: L(`Valor al cierre · ${ymLabel(YM[rangeEnd])}`, `Closing value · ${ymLabel(YM[rangeEnd])}`), value: money(V[rangeEnd]), detail: rangeStart > 0 ? L(`<span class="${cls(growth)}">${growth >= 0 ? '+' : '−'}${money(Math.abs(growth))}</span> desde ${ymLabel(YM[rangeStart - 1])}`, `<span class="${cls(growth)}">${growth >= 0 ? '+' : '−'}${money(Math.abs(growth))}</span> since ${ymLabel(YM[rangeStart - 1])}`) : L(`desde ${ymLabel(YM[0])} (primer mes con datos)`, `since ${ymLabel(YM[0])} (first month with data)`) },
     { label: L('Aportado neto', 'Net contributed'), value: money(ahorro), detail: rangeStart === 0 ? L(`incluye ${moneyC(V[0])} que ya tenías en ${ymLabel(YM[0])}`, `includes ${moneyC(V[0])} you already had in ${ymLabel(YM[0])}`) : L('depósitos − retiros en el periodo', 'deposits − withdrawals in the period') },
     { label: state.incDiv ? L('Rendimientos (plusvalías + dividendos)', 'Returns (capital gains + dividends)') : L('Rendimientos (sólo plusvalías)', 'Returns (capital gains only)'), value: `<span class="${cls(rend)}">${money(rend)}</span>`,
       detail: state.incDiv ? L(`incluye ${moneyC(divNet)} de dividendos netos`, `includes ${moneyC(divNet)} of net dividends`) : L(`${moneyC(divNet)} de dividendos netos se cuentan como aportación`, `${moneyC(divNet)} of net dividends counted as contributions`) },
@@ -103,7 +103,7 @@ function renderEvo() {
   if (state.evoMode === 'valor') {
     titleEl.textContent = L('Valor vs. aportado', 'Value vs. contributed');
     htmlLegend('lgEvo', 'cEvo', [{ name: L('Valor del portafolio', 'Portfolio value'), color: TK.series[0] }, { name: L('Aportado neto', 'Net contributed'), color: TK.series[1] }]);
-    hintEl.textContent = L('La distancia entre las dos líneas es tu ganancia acumulada. Lo que ya tenías en el primer estado de cuenta cuenta como aportación.', 'The gap between the two lines is your cumulative gain. What you already held in the first statement counts as a contribution.');
+    hintEl.textContent = L('La distancia entre las dos líneas es tu ganancia acumulada. Lo que ya tenías en el primer mes con datos cuenta como aportación.', 'The gap between the two lines is your cumulative gain. What you already held in the first month with data counts as a contribution.');
     let ap = rangeStart > 0 ? V[rangeStart - 1] : 0;
     const value = [], aport = [];
     idxs.forEach(monthIdx => { ap += monthIdx === 0 ? V[0] : F[monthIdx]; value.push(V[monthIdx]); aport.push(ap); });

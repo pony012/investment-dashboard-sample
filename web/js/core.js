@@ -8,7 +8,7 @@ const isNum = value => typeof value === 'number' && isFinite(value);
 
 /* ============================== Clasificación ============================== */
 const DIMS = {
-  tipo:   { label: L('Tipo', 'Type'), values: ['ETF', 'Acción individual', 'FIBRA', 'Fondo de inversión', 'Deuda / bonos', 'Efectivo y reporto', 'Otro'] },
+  tipo:   { label: L('Tipo', 'Type'), values: EXTRA_TIPOS },   // extra.js: incluye los tipos de otras inversiones (SOFIPO, PPR…)
   clase:  { label: L('Clase de activo', 'Asset class'), values: ['Renta variable', 'Renta fija', 'Bienes raíces', 'Alternativos', 'Efectivo'] },
   region: { label: L('Región', 'Region'), values: ['EE.UU.', 'México', 'Internacional desarrollado', 'Mercados emergentes', 'Global'] },
   riesgo: { label: L('Riesgo', 'Risk'), values: ['Conservador', 'Moderado', 'Agresivo'] },
@@ -58,9 +58,9 @@ function buckets(idxs, gran) {
 }
 
 /* ============================== Modelo ============================== */
-const DIST_CATS = ['div', 'fibra', 'roc', 'frac'];
+const DIST_CATS = ['div', 'fibra', 'roc', 'frac', 'int'];
 const OUTLIER_MONTHS = 6, OUTLIER_ANN = 0.5;
-const CAT_INFO = { div: L('Dividendos (ETFs y acciones)', 'Dividends (ETFs and stocks)'), fibra: L('Resultado fiscal FIBRAs', 'FIBRA taxable result'), roc: L('Reembolso de capital FIBRAs', 'FIBRA return of capital'), frac: L('Pago de fracciones', 'Fractional payments'), isr: L('ISR retenido', 'ISR withheld') };
+const CAT_INFO = { div: L('Dividendos (ETFs y acciones)', 'Dividends (ETFs and stocks)'), fibra: L('Resultado fiscal FIBRAs', 'FIBRA taxable result'), roc: L('Reembolso de capital FIBRAs', 'FIBRA return of capital'), int: L('Intereses pagados (otras inversiones)', 'Interest paid out (other investments)'), frac: L('Pago de fracciones', 'Fractional payments'), isr: L('ISR retenido', 'ISR withheld') };
 const distNetOf = flow => DIST_CATS.reduce((sum, cat) => sum + (flow[cat] || 0), 0) + (flow.isr || 0);
 
 // Capital promedio del mes (Modified Dietz con flujos a mitad de mes). En el mes de apertura se asume que
@@ -90,8 +90,12 @@ function buildModel() {
   const valOf = (tk, monthIdx) => monthIdx < 0 ? 0 : tk === CASH ? MONTHS[monthIdx].cash : (MONTHS[monthIdx].hold[tk] ? MONTHS[monthIdx].hold[tk][1] : 0);
   for (let monthIdx = 0; monthIdx < n; monthIdx++) {
     const month = MONTHS[monthIdx];
-    let ingSum = 0, extFlow = (month.ext.dep || 0) - (month.ext.wd || 0), exIng = 0;
+    let ingSum = 0, extFlow = (month.ext.dep || 0) - (month.ext.wd || 0), exIng = 0, baseSum = 0;
+    // base: instrumentos que "abren" este mes (dinero que ya tenías: GBM si la rejilla empieza antes, o el primer
+    // corte de otra inversión sin "aportado"; ver extra.js). Se toman como aportación, igual que el mes 0.
+    const base = month.base || {};
     Object.entries(month.flows).forEach(([tk, flow]) => {
+      if (base[tk]) return;
       extFlow += flow.transfer || 0;
       if (!state.incDiv && !ex.has(tk)) extFlow += distNetOf(flow) + (tk === 'EFEC' ? 0 : flow.especie || 0);
     });
@@ -103,16 +107,18 @@ function buildModel() {
       ing += state.incDiv ? -distNetOf(flow) : (flow.especie || 0);
       if (!ini && !fin && !ing && !distNetOf(flow)) return;
       const entry = { ini, fin, ing, gen: fin - ini - ing, dist: distNetOf(flow), buy: flow.buy || 0, sell: (flow.sell || 0) + (flow.corp || 0) };
-      if (monthIdx === 0) { entry.ing = fin; entry.ini = 0; entry.gen = 0; entry.base = true; }   // apertura: se toma como aportación
-      if (ex.has(tk)) { exIng += entry.ing; return; }
+      if (monthIdx === 0 || base[tk]) { entry.ing = fin; entry.ini = 0; entry.gen = 0; entry.base = true; }   // apertura: se toma como aportación
+      if (ex.has(tk)) { if (!entry.base) exIng += entry.ing; return; }
       rec[tk][monthIdx] = entry; ingSum += entry.ing;
+      if (entry.base) baseSum += fin;
     });
     // Excluidos: su valor sale del portafolio y sus flujos cuentan como externos
     V[monthIdx] = tks.reduce((sum, tk) => sum + (ex.has(tk) ? 0 : valOf(tk, monthIdx)), 0);
     if (monthIdx === 0) { F[0] = V[0]; rec[CASH][0] = { ini: 0, fin: month.cash, ing: month.cash, gen: 0, base: true }; continue; }
-    F[monthIdx] = extFlow - exIng;
+    const cashBase = base[CASH] ? month.cash : 0;
+    F[monthIdx] = extFlow - exIng + baseSum + cashBase;
     const cashIng = F[monthIdx] - ingSum;
-    rec[CASH][monthIdx] = { ini: valOf(CASH, monthIdx - 1), fin: month.cash, ing: cashIng, gen: month.cash - valOf(CASH, monthIdx - 1) - cashIng, dist: 0, buy: 0, sell: 0 };
+    rec[CASH][monthIdx] = { ini: valOf(CASH, monthIdx - 1), fin: month.cash, ing: cashIng, gen: month.cash - valOf(CASH, monthIdx - 1) - cashIng, dist: 0, buy: 0, sell: 0, base: !!base[CASH] };
     G[monthIdx] = V[monthIdx] - V[monthIdx - 1] - F[monthIdx];
     const den = V[monthIdx - 1] + F[monthIdx] / 2;
     R[monthIdx] = den > 0 ? G[monthIdx] / den : null;
@@ -132,6 +138,7 @@ function buildModel() {
       if (V[monthIdx] > 0) wsum += valOf(tk, monthIdx) / V[monthIdx];
       if (!entry) return;
       gain += entry.gen; buys += entry.buy || 0; sells += entry.sell || 0; dist += entry.dist || 0;
+      if (entry.base) return;   // mes de apertura: no tiene rendimiento
       const ret = monthReturn(entry);
       if (ret == null) return;
       cum *= 1 + ret; nm++; lastR = ret; rs.push({ ret, monthIdx });
@@ -140,7 +147,7 @@ function buildModel() {
     const vEnd = valOf(tk, rangeEnd);
     return { key: tk, tk, cls, name: tk === CASH ? valueLabel(CASH_CLS.nombre) : (cls.nombre || tk), serie: info.serie || '', section: info.section || 'efectivo', first: info.first, last: info.last, isCash: tk === CASH,
       st: { cum: nm ? cum - 1 : null, ann: nm ? annualize(cum - 1, nm) : null, nm, gain, buys, sells, net: buys - sells, dist, lastR, best, worst,
-        vol: rs.length >= 3 ? std(rs.map(item => item.ret)) * Math.sqrt(12) : null, wAvg: retIdx.length ? wsum / retIdx.length : 0, vEnd,
+        vol: volOf(rs, info), wAvg: retIdx.length ? wsum / retIdx.length : 0, vEnd,
         wEnd: V[rangeEnd] > 0 ? vEnd / V[rangeEnd] : 0, tit: tk === CASH ? null : (MONTHS[rangeEnd].hold[tk] || [0])[0], rs, risk: seriesStats(rs.map(item => item.ret)) },
       active: vEnd !== 0 };
   });
@@ -166,13 +173,24 @@ function buildModel() {
       const value = YM.map((ym, monthIdx) => members.reduce((sum, it) => sum + valOf(it.tk, monthIdx), 0));
       const flow = YM.map((ym, monthIdx) => members.reduce((sum, it) => sum + (rec[it.tk][monthIdx] ? rec[it.tk][monthIdx].buy - rec[it.tk][monthIdx].sell : 0), 0));
       const ret = YM.map((ym, monthIdx) => { if (!monthIdx) return null; let gen = 0, den = 0;
-        members.forEach(it => { if (it.isCash) return; const entry = rec[it.tk][monthIdx]; const capital = dietzDen(entry); if (capital > 0) { gen += entry.gen; den += capital; } });
+        members.forEach(it => { if (it.isCash) return; const entry = rec[it.tk][monthIdx]; if (entry && entry.base) return; const capital = dietzDen(entry); if (capital > 0) { gen += entry.gen; den += capital; } });
         return den > 0 ? gen / den : null; });
       return { key: dimValue, name: valueLabel(dimValue), members, value, flow, ret };
     }).filter(group => group.members.length);
   };
 
   return { n, tks, rec, V, F, G, R, valOf, rangeStart, rangeEnd, idx, retIdx, insts, ranked, shown, totalGain, groupBy, gbm: buildDividends(idx, ex) };
+}
+
+// Volatilidad anualizada. En otras inversiones, con los rendimientos de corte a corte: los meses interpolados entre
+// cortes trimestrales tienen el mismo rendimiento y harían que la volatilidad mensual saliera artificialmente baja.
+function volOf(rs, info) {
+  if (!info.ext || !info.cuts) return rs.length >= 3 ? std(rs.map(item => item.ret)) * Math.sqrt(12) : null;
+  const cutSet = new Set(info.cuts), periods = []; let prod = 1, len = 0;
+  rs.forEach(item => { prod *= 1 + item.ret; len++; if (cutSet.has(item.monthIdx)) { periods.push({ ret: prod - 1, len }); prod = 1; len = 0; } });
+  if (periods.length < 3) return null;
+  const avgLen = periods.reduce((sum, period) => sum + period.len, 0) / periods.length;
+  return std(periods.map(period => period.ret)) * Math.sqrt(12 / avgLen);
 }
 
 // Estadísticas de una serie de rendimientos mensuales en orden cronológico
@@ -187,11 +205,11 @@ function seriesStats(rets) {
 /* ============================== Dividendos e impuestos ============================== */
 function buildDividends(idx, ex) {
   const n = MONTHS.length, zeros = () => new Array(n).fill(0);
-  const byCat = { div: zeros(), fibra: zeros(), roc: zeros(), frac: zeros(), isr: zeros() };
+  const byCat = { div: zeros(), fibra: zeros(), roc: zeros(), frac: zeros(), int: zeros(), isr: zeros() };
   const com = zeros(), intr = zeros();
   const inR = new Array(n).fill(false); idx.forEach(monthIdx => { inR[monthIdx] = true; });
   const tks = {};
-  const statFor = tk => tks[tk] || (tks[tk] = { tk, gross: 0, isr: 0, esp: 0, cats: { div: 0, fibra: 0, roc: 0, frac: 0 }, pays: new Set(), byM: zeros() });
+  const statFor = tk => tks[tk] || (tks[tk] = { tk, gross: 0, isr: 0, esp: 0, cats: { div: 0, fibra: 0, roc: 0, frac: 0, int: 0 }, pays: new Set(), byM: zeros() });
   MONTHS.forEach((month, monthIdx) => {
     com[monthIdx] = (month.fees || 0) - (month.trade_fees || 0); intr[monthIdx] = month.interest || 0;
     Object.entries(month.flows).forEach(([tk, flow]) => {
@@ -207,7 +225,10 @@ function buildDividends(idx, ex) {
       if (flow.especie && inR[monthIdx]) statFor(tk).esp += flow.especie;
     });
   });
-  const rv = MONTHS.map(month => Object.entries(month.hold).reduce((sum, [tk, holding]) => sum + (ex.has(tk) ? 0 : holding[1]), 0));
+  // Base del yield: GBM y las otras inversiones que pagan intereses fuera (las que los reinvierten no reparten nada)
+  const paysOut = new Set(MONTHS.flatMap(month => Object.entries(month.flows).filter(([, flow]) => flow.int).map(([tk]) => tk)));
+  const inYield = tk => !(P.instruments[tk] || {}).ext || paysOut.has(tk);
+  const rv = MONTHS.map(month => Object.entries(month.hold).reduce((sum, [tk, holding]) => sum + (ex.has(tk) || !inYield(tk) ? 0 : holding[1]), 0));
   const gross = MONTHS.map((month, monthIdx) => DIST_CATS.reduce((sum, cat) => sum + byCat[cat][monthIdx], 0));
   const net = gross.map((grossValue, monthIdx) => grossValue + byCat.isr[monthIdx]);
   const ttm = MONTHS.map((month, monthIdx) => { if (monthIdx < 11) return null; let netSum = 0, grossSum = 0, valueSum = 0; for (let back = monthIdx - 11; back <= monthIdx; back++) { netSum += net[back]; grossSum += gross[back]; valueSum += rv[back]; } return valueSum ? { net: netSum / (valueSum / 12), gross: grossSum / (valueSum / 12) } : null; });

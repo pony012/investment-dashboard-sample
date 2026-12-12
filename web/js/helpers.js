@@ -46,14 +46,14 @@ function readTokens() {
   TK = {
     surface: cssVar('--surface'), surface2: cssVar('--surface-2'), ink: cssVar('--ink'), ink2: cssVar('--ink2'), muted: cssVar('--muted'), grid: cssVar('--grid'), axis: cssVar('--axis'),
     border: cssVar('--border-solid'), pos: cssVar('--pos'), neg: cssVar('--neg'), other: cssVar('--other'),
-    series: [1, 2, 3, 4, 5, 6, 7, 8].map(slot => cssVar('--s' + slot)),
+    series: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(slot => cssVar('--s' + slot)),
     div: ['--div-neg2', '--div-neg1', '--div-mid', '--div-pos1', '--div-pos2'].map(cssVar),
   };
 }
 function colorFor(dim, value) {
   let slot = DIMS[dim].values.indexOf(value);
   if (slot < 0) slot = DIMS[dim].values.findIndex(raw => valueLabel(raw) === value);   // nombre ya traducido
-  return slot >= 0 && slot < 8 ? TK.series[slot] : TK.other;
+  return slot >= 0 && slot < TK.series.length ? TK.series[slot] : TK.other;
 }
 function hex2rgb(hex) { hex = hex.replace('#', ''); if (hex.length === 3) hex = hex.split('').map(char => char + char).join(''); return [0, 2, 4].map(offset => parseInt(hex.slice(offset, offset + 2), 16)); }
 function mix(c1, c2, ratio) { const rgbA = hex2rgb(c1), rgbB = hex2rgb(c2); return '#' + rgbA.map((channel, index) => Math.round(channel + (rgbB[index] - channel) * ratio).toString(16).padStart(2, '0')).join(''); }
